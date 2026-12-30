@@ -393,7 +393,26 @@ function micToggle(){ /* chamado direto do toque ou da tecla: o navegador só li
 }
 window.claude?.use?.('dictation').then(d=>{if(!d)return;MIC.d=d;$('bMic').hidden=false;micUi();
   d.onPartial(({text})=>heard(text,false));d.onFinal(({text})=>heard(text,true));
-  d.onState(({state,reason})=>{MIC.on=state==='listening';if(state==='idle'){const was=MIC.want;MIC.want=false;MIC.n=0;if(was&&reason!=='stopped')say(LG().micOff,2)}micUi()})},()=>{});
+  d.onState(({state,reason})=>{MIC.on=state==='listening';if(state==='idle'){const was=MIC.want;MIC.want=false;MIC.n=0;if(was&&reason!=='stopped')say(reason==='denied'?LG().micNo:LG().micOff,2)}micUi()})},()=>{});
+/* fora do Claude (por exemplo, no GitHub Pages), o reconhecimento de fala do próprio navegador faz o papel do ditado */
+function webDictation(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  const cb={p:()=>{},f:()=>{},s:()=>{}};let r=null,want=false,live=false,why='';
+  const make=()=>{const x=new SR();x.lang=LG().bcp;x.continuous=true;x.interimResults=true;x.maxAlternatives=1;
+    x.onstart=()=>{live=true;cb.f({text:''});cb.s({state:'listening'})}; /* cada escuta nova começa a contar as palavras do zero */
+    x.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const q=e.results[i],t=q[0]?.transcript||'';q.isFinal?cb.f({text:t}):cb.p({text:t})}};
+    x.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture/.test(e.error)){why='denied';want=false}};
+    /* o navegador encerra a escuta depois de um silêncio: enquanto a pessoa quiser, ela recomeça sozinha */
+    x.onend=()=>{live=false;if(want&&x===r){setTimeout(()=>{if(!want||x!==r)return;try{r=make();r.start()}catch{want=false;cb.s({state:'idle',reason:'error'})}},250);return}
+      cb.s({state:'idle',reason:why||'stopped'});why=''};
+    return x};
+  return {onPartial:f=>cb.p=f,onFinal:f=>cb.f=f,onState:f=>cb.s=f,
+    start(){want=true;why='';r=make();r.start();return Promise.resolve()},
+    stop(){want=false;why='';const x=r;r=null;try{x?.stop()}catch{}if(!live)cb.s({state:'idle',reason:'stopped'});return Promise.resolve()}};
+}
+if(!window.claude?.use){const d=webDictation();if(d){MIC.d=d;$('bMic').hidden=false;micUi();
+  d.onPartial(({text})=>heard(text,false));d.onFinal(({text})=>heard(text,true));
+  d.onState(({state,reason})=>{MIC.on=state==='listening';if(state==='idle'){const was=MIC.want;MIC.want=false;MIC.n=0;if(was&&reason!=='stopped')say(reason==='denied'?LG().micNo:LG().micOff,2)}micUi()})}}
 
 
 /* ---------- comando pela câmera: os gestos do CTB, reconhecidos no próprio navegador ----------

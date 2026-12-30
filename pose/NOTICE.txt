@@ -1,4 +1,4 @@
 MediaPipe Pose 0.5.1675469404 (pacote npm @mediapipe/pose), do Google.
-Licença: Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+Licença: Apache License 2.0. O texto completo está em pose/LICENSE.
 Fonte: https://github.com/google-ai-edge/mediapipe
 Os arquivos desta pasta foram copiados sem alteração.
